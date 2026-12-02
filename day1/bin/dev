@@ -1,0 +1,3 @@
+#!/bin/sh
+go run .
+fswatch -o -r *.go *.mod -l 0.1 | xargs -n1 -I{} go run .

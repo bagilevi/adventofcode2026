@@ -1,0 +1,3 @@
+#!/bin/sh
+
+fswatch -o -r **/*.rb -l 0.1 | xargs -n1 -I{} bundle exec rspec $*
