@@ -41,6 +41,16 @@ describe "Day 4" do
         let(:input) { "?v??vgb" }
         it { is_expected.to eq 3 } # vgb
       end
+
+      context "puzzle 2 example" do
+        let(:input) { "rro???g?g?????r???????g???yy?v?o???vb?g???y??v?or????r?o????????r??v?r" }
+        it { is_expected.to eq 16 } # rrovbrgogryybvro 
+      end
+
+      context "puzzle 2" do
+        let(:input) { File.read("day4/input").strip.split("\n").join }
+        it { is_expected.to eq 1782 }
+      end
     end
 
     describe ".sum_of_min_instructions" do
