@@ -57,34 +57,73 @@ class FancyMicrowave
   end
 
   def press_button_sequence(buttons)
-    build_buttons.each(&method(:press_button))
+    build_buttons(buttons).each(&method(:press_button))
   end
 
-  def reachable_numbers_sum(max_presses:)
+  def reachable_numbers_sum(max_digits: nil, max_presses: nil)
     sheet = InstructionSheet.new
-    collect_reachable_numbers(microwave: self, sheet:, max_presses:)
+    collect_reachable_numbers(microwave: self, sheet:, max_digits:, max_presses:)
 
     trace(final_sheet: sheet)
     sheet.numbers.sum
   end
 
-  def collect_reachable_numbers(microwave:, sheet:, max_presses:, button_stack: [])
-    trace(collect_reachable_numbers: { starting_number: microwave.number, max_presses: })
-    return if max_presses.zero?
+  def collect_reachable_numbers(microwave:, sheet:, max_digits:, max_presses:, button_sequence: [])
+    trace(collect_reachable_numbers_with_max_digits: { starting_number: microwave.number, max_digits: })
 
-    buttons.inject(Set.new) { |r, button|
-      trace(button:)
-      trace(a: microwave.number)
-      m = microwave.clone
-      m.press_button(button)
-      new_number = m.number
-      new_button_stack = [*button_stack, button]
-      sheet.add(new_number, new_button_stack) unless sheet.has_number?(new_number)
-      trace(starting_number: microwave.number, max_presses:, new_number:, sheet:, button_stack: new_button_stack)
+    # Breadth-first search
 
-      collect_reachable_numbers(microwave: m, sheet:, max_presses: max_presses - 1, button_stack: new_button_stack)
-    }
+    checked_numbers = Set.new
+    numbers_to_check = Set.new
+
+    # Insert the 0
+    if sheet.blank?
+      sheet.add(microwave.number, [], microwave:)
+      numbers_to_check << microwave.number
+      newly_added_numbers = Set.new([microwave.number])
+    end
+
+    # Until there are numbers to check, pick one and try all buttons on it
+    # and insert any new numbers into the sheet.
+    while numbers_to_check.any?
+      number = numbers_to_check.first
+
+      microwave = sheet.microwave_for(number)
+      button_sequence = sheet.buttons_for(number)
+
+      trace(checked_numbers:, numbers_to_check:)
+      trace(continuing_from: { number:, button_sequence: })
+
+      if max_presses.blank? || button_sequence.length < max_presses
+        buttons.each do |button|
+          trace(trying: { button: })
+
+          new_microwave = microwave.clone
+          new_microwave.press_button(button)
+          new_number = new_microwave.number
+
+          if max_digits.present? && new_number.to_s.length > max_digits
+            trace(max_digits_exceeded: { new_number: })
+            next
+          end
+
+          new_button_sequence = [*button_sequence, button]
+          trace(new_button_sequence:)
+
+          unless sheet.has_number?(new_number)
+            # Add to the sheet (attach microwave instance so we can continue searching efficiently)
+            sheet.add(new_number, new_button_sequence, microwave: new_microwave)
+            numbers_to_check << new_number unless checked_numbers.member?(new_number)
+          end
+          trace(starting_number: microwave.number, new_number:, sheet:, button_sequence: new_button_sequence)
+        end
+      end
+    
+      numbers_to_check.delete(number)
+      checked_numbers << number
+    end
   end
+
 
   private
 
@@ -114,25 +153,29 @@ class InstructionSheet
     @map = {} # Maps a number to a sequence of buttons
   end
 
-  def add(number, button_sequence) = @map[number] = button_sequence
+  def add(number, button_sequence, microwave:)
+    @map[number] = { button_sequence:, microwave: }
+  end
+
+  def buttons_for(number)
+    @map[number]&.[](:button_sequence)
+  end
+
+  def microwave_for(number)
+    @map[number]&.[](:microwave)
+  end
+
+  def blank? = @map.blank?
+  def any? = !blank?
 
   def has_number?(number) = @map.key?(number)
 
   def numbers = @map.keys
 
-  def pretty_print(pp)
-    pp.group(1, "#<", ">") do
-      pp.breakable
-      @map.each do |number, button_sequence|
-        pp.text "#{number}=#{@button_sequence}"
-      end
-    end
-  end
-
   def inspect
     "#<#{
-      @map.map { |number, button_sequence|
-        "#{number}: #{button_sequence.map(&:code).join}"
+      @map.map { |number, value|
+        "#{number}: #{value[:button_sequence].map(&:code).join}"
     }.join("; ")
     }>"
   end

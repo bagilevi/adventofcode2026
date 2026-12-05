@@ -77,4 +77,18 @@ describe "Day 5: Fancy Microwave" do
     end
   end
 
+  describe "list of reachable numbers with max displayed digits" do
+    subject { FancyMicrowave.new(buttons).reachable_numbers_sum(max_digits: 4) }
+
+    context "example" do
+      let(:buttons) { '[9] [*9] [/2] [1->9] [oct] [bksp]' }
+      it { is_expected.to eq 35332647 }
+    end
+
+    context "puzzle" do
+      let(:buttons) { '[5] [*7] [*6] [1->9] [oct] [bksp] [9] [/2] [0->8]' }
+      it { is_expected.to eq 43594368 }
+    end
+  end
+
 end
