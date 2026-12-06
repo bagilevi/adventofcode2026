@@ -123,6 +123,7 @@ DEPENDENCIES
   memoist (>= 0.16.2)
   money (>= 7.1)
   mutex_m (>= 0.3.0)
+  pry (>= 0.16.1)
   redcarpet (>= 3.6)
   rspec (>= 3.13)
   virtus (>= 2.0)
