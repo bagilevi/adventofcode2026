@@ -46,7 +46,7 @@ class AirfieldLights
     @conn[b] += [a]
   end
 
-  memoize def grid = Grid.new
+  memoize def grid = Grid.new(@size)
 
   # --- Main ---
 
@@ -111,6 +111,94 @@ class AirfieldLights
     trail.last
   end
 
+  def fill_grid
+    a = find_corner
+    trace(corner: { a:, bs: @conn[a] })
+
+    pos = Pos.new(0, 0)
+    grid[pos] = a
+
+    grid.size.times do |y|
+      grid.size.times do |x|
+        trace(x:, y:)
+        next if x == 0 && y == 0 # already set
+
+        pos = Pos.new(x, y)
+
+        case
+        when y == 0
+          # Top row:
+          # - take the left neighbour's unplaced neighbours
+          # - there should be 2 because we process left neighbours first
+          # - take the one that has fewer neighbours, which means it's on the top edge
+          candidates = unplaced_neighbours_from(pos.left, expect_count: [1, 2])
+          trace(candidates:)
+          b = candidates.min_by(&method(:neighbour_count))
+          grid[pos] = b
+        when x == 0
+          # Left column:
+          # - take the top neighbour's unplaced neighbours
+          # - there should be 1 because we process left neighbours first
+          # - take the one that has fewer neighbours, which means it's on the top edge
+          candidates = unplaced_neighbours_from(pos.up, expect_count: [1, 2])
+          trace(candidates:)
+          b = candidates.min_by(&method(:neighbour_count))
+          grid[pos] = b
+        else
+          # Other
+          # - take the top and left neighbours' unplaced neighbors
+          # - find the common neighbours of those
+          # - there should be 1
+          candidates1 = unplaced_neighbours_from(pos.left, expect_count: [1, 2])
+          candidates2 = unplaced_neighbours_from(pos.up, expect_count: [1, 2])
+          trace(candidates1:, candidates2:)
+          intersection = candidates1.intersection(candidates2)
+          trace(intersection:)
+          raise "expected 1 intersecting item, got #{intersection.count}" if intersection.count != 1
+          b = intersection.first
+          grid[pos] = b
+        end
+
+        trace(set: { pos:, b: })
+        trace_puts(grid.to_s)
+      end
+    end
+
+    trace_puts(grid.to_s)
+
+    @grid_filled = true
+  end
+
+  def neighbours_of(a)  
+    @conn[a].tap { |result| trace(neighbours_of: { a:, result: }) }
+  end
+
+  def neighbour_count(a)
+    neighbours_of(a).count
+  end
+
+  def neighbours_from(pos)
+    neighbours_of(grid[pos]).tap { |result| trace(neighbours_from: { pos:, result: }) }
+  end
+
+  def unplaced_neighbours_from(pos, expect_count: nil)
+    results = neighbours_from(pos).reject { |b| grid.has_pos_of?(b) }
+
+    trace(unplaced_neighbours_from: { pos:, results: })
+
+    if expect_count.present?
+      raise "expected count of #{expect_count.inspect}, got #{results.count}" unless results.count.in?(expect_count)
+    end
+
+    results
+  end
+
+  def pos_of(a)
+    fill_grid unless @grid_filled
+
+    grid.pos_of(a)
+  end
+
   def find_corner
     @conn.find { |a, bs| bs.count == 2 }[0]
   end
@@ -126,27 +214,44 @@ class AirfieldLights
   end
 
   class Grid
-    def initialize
-      @a = []
-      @w = 0
-      @h = 0
+    def initialize(size)
+      @size = size
+      @a = size.times.map { size.times.map { nil }}
+      @w = size
+      @h = size
       @max_digits = 0
+      @positions = {}
     end
 
-    def set(x, y, val)
+    attr_reader :size
+
+    def valid_pos?(pos)
+      x, y = pos.x, pos.y
+      x >= 0 && x < @w && y >= 0 && y < @h
+    end
+
+    def []=(pos, val)
+      return ArgumentError, "invalid pos #{pos}" unless valid_pos?(pos)
+      x, y = pos.x, pos.y
       @a[x] ||= []
       @a[x][y] = val
       @w = [@w, x + 1].max
       @h = [@h, y + 1].max
       @max_digits = [@max_digits, val.to_s.length].max
-    end
-
-    def []=(pos, val)
-      set(pos.x, pos.y, val)
+      @positions[val] = pos
     end
 
     def [](pos)
-      @a[pos.x][pos.y]
+      return ArgumentError, "invalid pos #{pos}" unless valid_pos?(pos)
+      @a.dig(pos.x, pos.y)
+    end
+
+    def pos_of(val)
+      @positions[val]
+    end
+
+    def has_pos_of?(val)
+      @positions.key?(val)
     end
 
     def to_s
@@ -172,7 +277,51 @@ class AirfieldLights
     def down = Pos.new(x, y+1)
     def left = Pos.new(x-1, y)
 
+    def all_directions = [up, right, down, left]
+
     def inspect = "(#{x},#{y})"
+
+    def ==(other)
+      hash == other.hash 
+    end
+    alias_method :eql?, :==
+
+    def hash
+      [self.class, x, y].hash
+    end
+
+    def to_a
+      [x, y]
+    end
+  end
+
+  class SearchTracker
+    def initialize
+      @todo = Set.new
+      @done = Set.new
+    end
+
+    def todo?(x) = @todo.member?(x)
+    def done?(x) = @done.member?(x)
+    def seen?(x) = todo?(x) || done?(x)
+
+    def <<(x)
+      return if done?(x)
+      @todo << x
+    end
+
+    def done(x)
+      @todo.delete(x)
+      @done << x
+    end
+
+    def until_empty
+      loop do
+        item = @todo.first
+        break if item.nil?
+        yield item
+      end
+    end
   end
 end
 
