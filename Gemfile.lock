@@ -127,6 +127,7 @@ DEPENDENCIES
   redcarpet (>= 3.6)
   rspec (>= 3.13)
   virtus (>= 2.0)
+  zeitwerk (>= 2.6)
 
 BUNDLED WITH
   4.1.1

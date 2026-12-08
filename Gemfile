@@ -20,3 +20,5 @@ gem "benchmark", ">= 0.5.0"
 gem "mutex_m", ">= 0.3.0"
 
 gem "pry", ">= 0.16.1"
+
+gem "zeitwerk", ">= 2.6"

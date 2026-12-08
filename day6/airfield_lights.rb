@@ -348,7 +348,7 @@ class AirfieldLights
     def inspect = "(#{x},#{y})"
 
     def ==(other)
-      hash == other.hash 
+      hash == other.hash
     end
     alias_method :eql?, :==
 
